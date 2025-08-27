@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Científica (Final)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap');
+        :root {
+            --bg-color: #22252D; --display-bg: #292D36; --btn-bg: #272B33;
+            --btn-op-bg: #2f333c; --btn-equals-bg: #E88E31; --text-color: #FFFFFF;
+            --op-text-color: #92DDC9; --clear-text-color: #E86A6A;
+        }
+        body { background-color: var(--bg-color); color: var(--text-color); font-family: 'Roboto Mono', monospace; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .calculator { width: 380px; background-color: var(--display-bg); border-radius: 20px; padding: 20px; box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2); }
+        
+        .display-container { position: relative; display: flex; align-items: center; margin-bottom: 20px; }
+        .display { width: 100%; height: 70px; border: none; text-align: right; padding: 20px; padding-right: 50px; box-sizing: border-box; font-size: 2em; color: var(--text-color); background-color: var(--bg-color); border-radius: 10px; }
+        #copyBtn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--op-text-color); cursor: pointer; font-size: 1.5em; padding: 5px; }
+        #copyBtn:hover { color: white; }
+
+        .buttons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; }
+        .btn { background-color: var(--btn-bg); border: none; border-radius: 10px; padding: 20px 0; font-size: 1.2em; color: var(--text-color); cursor: pointer; transition: background-color 0.2s; font-family: 'Roboto Mono', monospace; }
+        .btn:hover { background-color: #363a42; }
+        .btn.operator, .btn.function { background-color: var(--btn-op-bg); color: var(--op-text-color); }
+        .btn.equals { background-color: var(--btn-equals-bg); color: white; }
+        .btn.clear { color: var(--clear-text-color); }
+    </style>
+</head>
+<body>
+
+    <div class="calculator">
+        {% csrf_token %}
+        <div class="display-container">
+            <input type="text" class="display" id="display" placeholder="0">
+            <button id="copyBtn" title="Copiar resultado">📋</button>
+        </div>
+
+        <div class="buttons">
+            <button class="btn function" data-value="sin(">sin</button>
+            <button class="btn function" data-value="cos(">cos</button>
+            <button class="btn function" data-value="ln(">ln</button>
+            <button class="btn function" data-value="exp(">eˣ</button>
+            <button class="btn operator" data-value="/">÷</button>
+
+            <button class="btn operator" data-value="^">^</button>
+            <button class="btn" data-value="7">7</button>
+            <button class="btn" data-value="8">8</button>
+            <button class="btn" data-value="9">9</button>
+            <button class="btn operator" data-value="*">×</button>
+            
+            <button class="btn" data-value="(">(</button>
+            <button class="btn" data-value="4">4</button>
+            <button class="btn" data-value="5">5</button>
+            <button class="btn" data-value="6">6</button>
+            <button class="btn operator" data-value="-">-</button>
+            
+            <button class="btn" data-value=")">)</button>
+            <button class="btn" data-value="1">1</button>
+            <button class="btn" data-value="2">2</button>
+            <button class="btn" data-value="3">3</button>
+            <button class="btn operator" data-value="+">+</button>
+            
+            <button class="btn" data-value="pi">π</button>
+            <button class="btn clear" id="clear">C</button>
+            <button class="btn" data-value="0">0</button>
+            <button class="btn" data-value=".">.</button>
+            <button class="btn equals" id="equals" colspan="2">=</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const display = document.getElementById('display');
+            const buttons = document.querySelector('.buttons');
+            const clearButton = document.getElementById('clear');
+            const equalsButton = document.getElementById('equals');
+            const copyButton = document.getElementById('copyBtn');
+            const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            
+            buttons.addEventListener('click', (event) => {
+                const target = event.target;
+                if (!target.matches('.btn') || target.id === 'clear' || target.id === 'equals') return;
+                display.value += target.dataset.value;
+            });
+
+            clearButton.addEventListener('click', () => { display.value = ''; });
+
+            equalsButton.addEventListener('click', async () => {
+                const expression = display.value;
+                if (expression === '') return;
+
+                // MODIFICADO: Adicionada a tradução de ^ para **
+                const backendExpression = expression.replaceAll('^', '**');
+
+                try {
+                    const response = await fetch('', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+                        body: JSON.stringify({ expression: backendExpression }) // Enviando a expressão corrigida
+                    });
+                    const data = await response.json();
+                    if (response.ok) {
+                        const result = parseFloat(data.result).toPrecision(12);
+                        display.value = Number(result);
+                    } else {
+                        display.value = 'Erro';
+                        console.error('Erro no cálculo:', data.error);
+                        setTimeout(() => { if (display.value === 'Erro') display.value = expression; }, 2000);
+                    }
+                } catch (error) {
+                    display.value = 'Erro de Rede';
+                    console.error('Erro de rede:', error);
+                }
+            });
+
+            copyButton.addEventListener('click', () => {
+                if (display.value === '') return;
+                navigator.clipboard.writeText(display.value).then(() => {
+                    const originalContent = copyButton.textContent;
+                    copyButton.textContent = '✅';
+                    setTimeout(() => { copyButton.textContent = originalContent; }, 1500);
+                }).catch(err => { console.error('Falha ao copiar texto: ', err); });
+            });
+
+            display.addEventListener('paste', (event) => {
+                event.preventDefault();
+                const pastedText = (event.clipboardData || window.clipboardData).getData('text');
+                display.value += pastedText;
+            });
+        });
+    </script>
+</body>
+</html>
